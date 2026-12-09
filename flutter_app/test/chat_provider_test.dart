@@ -177,12 +177,13 @@ void main() {
     expect(socket.read.last, {'conversationId': 7, 'messageId': 2});
   });
 
-  test('older history loads in another ten-message batch', () async {
+  test('older history loads in another message batch', () async {
     provider.hasOlderMessages = true;
     await provider.loadOlderMessages();
 
     expect(provider.messages.map((message) => message.id), [0, 1]);
-    expect(repository.requestedLimits, [10, 10]);
+    expect(repository.requestedLimits,
+        [ChatProvider.messageBatchSize, ChatProvider.messageBatchSize]);
     expect(repository.requestedBefores, [null, 1]);
   });
 }

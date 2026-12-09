@@ -83,7 +83,7 @@ docker compose down -v
 
 ## Configuration
 
-The backend reads environment variables through `backend/src/config/env.js`.
+The backend reads environment variables through `backend/src/config/env.ts`.
 The complete example is in [.env.example](./.env.example).
 
 | Variable                                                                    | Purpose                              |                   Default |
@@ -121,6 +121,9 @@ cd backend
 npm install
 npm run dev
 ```
+
+The backend is written in TypeScript. `npm run build` compiles it to `backend/dist/`.
+The start and test scripts run the compiled JavaScript.
 
 The backend expects PostgreSQL and a `DATABASE_URL`. It exposes `/health`,
 REST APIs under `/api`, static avatars under `/uploads`, and Socket.IO at

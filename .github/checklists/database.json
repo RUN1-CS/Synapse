@@ -1,0 +1,16 @@
+{
+  "name": "Database",
+  "paths": [
+    "backend/src/config/db.ts",
+    "backend/src/db/**",
+    "backend/src/db/migrations/**/*.sql",
+    "compose.yml"
+  ],
+  "checks": [
+    "Can the migration be applied to both an empty database and a database created by the previous migration?",
+    "Are schema changes safe to retry and consistent with the migration runner's transaction behavior?",
+    "Are foreign keys, uniqueness, indexes, nullability, and delete behavior correct for the intended data lifecycle?",
+    "Are queries parameterized, and are tenant/user ownership constraints preserved in reads and writes?",
+    "Do migrations preserve existing data, backup/restore behavior, and account/profile/message lifecycle compatibility?"
+  ]
+}
