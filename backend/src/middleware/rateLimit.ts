@@ -1,8 +1,19 @@
 import { HttpError } from "../utils/httpError";
+import type { NextFunction, Request, Response } from "express";
 
-function rateLimit({ windowMs, max, key = (req) => req.ip }) {
-  const buckets = new Map();
-  return (req, _res, next) => {
+interface RateLimitOptions {
+  windowMs: number;
+  max: number;
+  key?: (req: Request) => string;
+}
+
+function rateLimit({
+  windowMs,
+  max,
+  key = (req: Request): string => req.ip || "unknown",
+}: RateLimitOptions) {
+  const buckets = new Map<string, { startedAt: number; count: number }>();
+  return (req: Request, _res: Response, next: NextFunction): void => {
     const now = Date.now();
     const id = key(req);
     const current = buckets.get(id);

@@ -9,15 +9,17 @@ import {
 } from "../config/env";
 import * as messages from "../modules/messages/messages.service";
 import * as conversations from "../modules/conversations/conversations.service";
+import type { Server as HttpServer } from "http";
 
-type AuthSocket = Socket & { user: any };
+type AuthUser = Awaited<ReturnType<typeof validateToken>>;
+type AuthSocket = Socket & { user: AuthUser };
 
-const conversationKey = (id) => `conversation:${id}`;
-const userKey = (id) => `user:${id}`;
-const errorMessage = (error) =>
+const conversationKey = (id: number | string): string => `conversation:${id}`;
+const userKey = (id: number): string => `user:${id}`;
+const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-export default function initSockets(httpServer) {
+export default function initSockets(httpServer: HttpServer) {
   const io = new Server(httpServer, { cors: { origin: "*" } });
   const connections = new Map();
 

@@ -1,8 +1,42 @@
 import db from "../../config/db";
 import { HttpError } from "../../utils/httpError";
 
-export async function listUsers(userId: number, search = ""): Promise<any[]> {
-  const { rows } = await db.query(
+interface UserSummary {
+  id: number;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  friendStatus: "accepted" | "incoming" | "outgoing" | "none";
+  muted: boolean;
+  blocked: boolean;
+  blockedByUser: boolean;
+}
+
+interface FriendRequestResult {
+  id: number;
+  status: "pending" | "accepted" | "rejected";
+}
+
+interface ConversationSummary {
+  id: number;
+  userId: number;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  latestContent: string | null;
+  latestUserId: number | null;
+  latestUsername: string | null;
+  latestDisplayName: string | null;
+  latestAvatarUrl: string | null;
+  latestCreatedAt: string | null;
+}
+
+export async function listUsers(
+  userId: number,
+  search = "",
+): Promise<UserSummary[]> {
+  const { rows } = await db.query<UserSummary>(
     `SELECT u.id, u.username, u.display_name AS "displayName", u.avatar_url AS "avatarUrl", u.bio,
        CASE
          WHEN EXISTS (SELECT 1 FROM friend_requests f WHERE f.status = 'accepted'
@@ -28,7 +62,7 @@ export async function listUsers(userId: number, search = ""): Promise<any[]> {
 export async function profile(
   userId: number,
   otherUserId: number | string,
-): Promise<any> {
+): Promise<UserSummary> {
   const rows = await listUsers(userId);
   const user = rows.find((item) => item.id === Number(otherUserId));
   if (!user) throw new HttpError(404, "User not found");
@@ -56,7 +90,7 @@ export async function assertFriends(
 export async function requestFriend(
   userId: number,
   otherUserId: number | string,
-): Promise<any> {
+): Promise<FriendRequestResult> {
   const other = Number(otherUserId);
   if (!Number.isInteger(other) || other <= 0 || other === userId) {
     throw new HttpError(400, "Choose another user");
@@ -68,13 +102,13 @@ export async function requestFriend(
   );
   if (rows[0])
     throw new HttpError(403, "Cannot request friendship with a blocked user");
-  const pending = await db.query(
+  const pending = await db.query<FriendRequestResult>(
     `SELECT id, status FROM friend_requests
      WHERE requester_id = $1 AND recipient_id = $2 AND status = 'pending'`,
     [userId, other],
   );
   if (pending.rows[0]) return pending.rows[0];
-  const result = await db.query(
+  const result = await db.query<FriendRequestResult>(
     `INSERT INTO friend_requests (requester_id, recipient_id, status)
      VALUES ($1, $2, 'pending')
      ON CONFLICT (requester_id, recipient_id)
@@ -94,9 +128,9 @@ export async function respondFriend(
   userId: number,
   otherUserId: number | string,
   accept: boolean,
-): Promise<any> {
+): Promise<{ id: number }> {
   const other = Number(otherUserId);
-  const result = await db.query(
+  const result = await db.query<{ id: number }>(
     `UPDATE friend_requests SET status = $1
      WHERE requester_id = $2 AND recipient_id = $3 AND status = 'pending'
      RETURNING id`,
@@ -144,8 +178,10 @@ export async function setBlocked(
   }
 }
 
-export async function listForUser(userId: number): Promise<any[]> {
-  const { rows } = await db.query(
+export async function listForUser(
+  userId: number,
+): Promise<ConversationSummary[]> {
+  const { rows } = await db.query<ConversationSummary>(
     `SELECT c.id,
             other.id AS "userId",
             other.username,
@@ -178,7 +214,7 @@ export async function listForUser(userId: number): Promise<any[]> {
 export async function getOrCreate(
   userId: number,
   otherUserId: number | string,
-): Promise<any> {
+): Promise<{ id: number }> {
   const other = Number(otherUserId);
   if (!Number.isInteger(other) || other <= 0 || other === userId) {
     throw new HttpError(400, "Choose another user");
@@ -187,7 +223,7 @@ export async function getOrCreate(
   const first = Math.min(userId, other);
   const second = Math.max(userId, other);
   await assertFriends(userId, other);
-  const { rows } = await db.query(
+  const { rows } = await db.query<{ id: number }>(
     `INSERT INTO conversations (user_one_id, user_two_id) VALUES ($1, $2)
      ON CONFLICT (user_one_id, user_two_id) DO UPDATE SET user_one_id = EXCLUDED.user_one_id
      RETURNING id`,

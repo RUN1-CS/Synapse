@@ -36,8 +36,8 @@ function columns() {
 }
 
 async function listByConversation(
-  conversationId,
-  userId,
+  conversationId: number,
+  userId: number,
   {
     limit,
     before,
@@ -78,7 +78,19 @@ async function listByConversation(
   return after ? rows : rows.reverse();
 }
 
-async function create({ conversationId, userId, content, clientMessageId }) {
+interface CreateMessageInput {
+  conversationId: number;
+  userId: number;
+  content: unknown;
+  clientMessageId?: unknown;
+}
+
+async function create({
+  conversationId,
+  userId,
+  content,
+  clientMessageId,
+}: CreateMessageInput) {
   await conversations.assertMember(conversationId, userId);
   const messageText = validateText(content, "Message", messageMaxLength);
   if (
@@ -148,7 +160,7 @@ async function create({ conversationId, userId, content, clientMessageId }) {
   return message;
 }
 
-async function markDelivered(messageId, userId) {
+async function markDelivered(messageId: number, userId: number) {
   const result = await db.query(
     `INSERT INTO message_deliveries (message_id, user_id)
      SELECT m.id, $2 FROM messages m
@@ -162,7 +174,7 @@ async function markDelivered(messageId, userId) {
   return result.rows[0] || null;
 }
 
-async function markRead(conversationId, userId, messageId) {
+async function markRead(conversationId: number, userId: number, messageId: number) {
   await conversations.assertMember(conversationId, userId);
   const result = await db.query(
     `INSERT INTO conversation_reads (conversation_id, user_id, last_read_message_id)

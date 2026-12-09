@@ -7,9 +7,9 @@ export const listByConversation = asyncHandler(async (req, res) => {
       Number(req.params.conversationId),
       req.user.id,
       {
-        limit: req.query.limit,
-        before: req.query.before,
-        after: req.query.after,
+        limit: typeof req.query.limit === "string" ? req.query.limit : undefined,
+        before: typeof req.query.before === "string" ? req.query.before : undefined,
+        after: typeof req.query.after === "string" ? req.query.after : undefined,
       },
     ),
   );

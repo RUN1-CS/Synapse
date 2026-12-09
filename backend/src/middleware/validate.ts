@@ -1,6 +1,12 @@
 import { HttpError } from "../utils/httpError";
+import type { NextFunction, Request, Response } from "express";
 
-const text = (value, name, max, required = true) => {
+const text = (
+  value: unknown,
+  name: string,
+  max: number,
+  required = true,
+): string => {
   if (typeof value !== "string") {
     if (!required && (value === undefined || value === null)) return "";
     throw new HttpError(400, `${name} must be text`);
@@ -11,8 +17,8 @@ const text = (value, name, max, required = true) => {
   return result;
 };
 
-function bodySize(maxBytes) {
-  return (req, _res, next) => {
+function bodySize(maxBytes: number) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
     const length = Number(req.headers["content-length"] || 0);
     if (length > maxBytes)
       throw new HttpError(413, "Request payload is too large");

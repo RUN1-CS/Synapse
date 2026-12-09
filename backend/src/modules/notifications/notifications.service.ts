@@ -1,6 +1,6 @@
 import db from "../../config/db";
 
-async function list(userId) {
+async function list(userId: number) {
   const { rows } = await db.query(
     `SELECT n.id, n.type, n.created_at AS "createdAt",
             a.id AS "actorId", a.username, a.display_name AS "displayName",
@@ -16,14 +16,14 @@ async function list(userId) {
   return rows;
 }
 
-async function markRead(userId, notificationId) {
+async function markRead(userId: number, notificationId: number | string) {
   await db.query(
     "UPDATE notifications SET read_at = now() WHERE id = $1 AND recipient_id = $2",
     [notificationId, userId],
   );
 }
 
-async function markConversationRead(userId, conversationId) {
+async function markConversationRead(userId: number, conversationId: number) {
   await db.query(
     `UPDATE notifications SET read_at = now()
      WHERE recipient_id = $1 AND conversation_id = $2 AND read_at IS NULL`,
@@ -31,7 +31,7 @@ async function markConversationRead(userId, conversationId) {
   );
 }
 
-async function markAllRead(userId) {
+async function markAllRead(userId: number) {
   await db.query(
     "UPDATE notifications SET read_at = now() WHERE recipient_id = $1 AND read_at IS NULL",
     [userId],

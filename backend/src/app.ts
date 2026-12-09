@@ -13,6 +13,7 @@ import duplicateRequest from "./middleware/duplicateRequest";
 import authRoutes from "./modules/auth/auth.routes";
 import conversationsRoutes from "./modules/conversations/conversations.routes";
 import notificationsRoutes from "./modules/notifications/notifications.routes";
+import type { NextFunction, Request, Response } from "express";
 
 const app = express();
 app.use(cors());
@@ -33,7 +34,7 @@ app.use("/api/conversations", conversationsRoutes);
 app.use("/api/notifications", notificationsRoutes);
 
 // Error handler
-app.use((err, _req, res, _next) => {
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   const error = err as Error & {
     code?: string;
     status?: number;

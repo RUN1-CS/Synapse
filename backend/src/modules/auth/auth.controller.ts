@@ -73,7 +73,7 @@ export const sessions = asyncHandler(async (req, res) => {
 });
 
 export const revokeSession = asyncHandler(async (req, res) => {
-  await service.revokeSession(req.user.id, req.params.sessionId);
+  await service.revokeSession(req.user.id, String(req.params.sessionId));
   res.status(204).end();
 });
 

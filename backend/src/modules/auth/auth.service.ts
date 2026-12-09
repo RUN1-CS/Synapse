@@ -10,10 +10,33 @@ import {
 import { HttpError } from "../../utils/httpError";
 import { text as validateText } from "../../middleware/validate";
 
-const hashRefreshToken = (token) =>
+interface AuthUser {
+  id: number;
+  username: string;
+  displayName: string;
+  bio: string | null;
+  avatarUrl: string | null;
+}
+
+interface UserRow extends AuthUser {
+  password_hash: string;
+  display_name: string;
+  avatar_url: string | null;
+}
+
+interface AccessPayload extends JwtPayload {
+  id: number;
+  username: string;
+  displayName: string;
+  bio: string | null;
+  avatarUrl: string | null;
+  sid: string;
+}
+
+const hashRefreshToken = (token: string): string =>
   crypto.createHash("sha256").update(token).digest("hex");
 
-function accessToken(user, sessionId) {
+function accessToken(user: AuthUser, sessionId: string): string {
   return jwt.sign(
     {
       id: user.id,
@@ -28,11 +51,11 @@ function accessToken(user, sessionId) {
   );
 }
 
-function verifyToken(token) {
+function verifyToken(token: string): string | JwtPayload {
   return jwt.verify(token, jwtSecret);
 }
 
-async function createSession(user, userAgent?: string) {
+async function createSession(user: AuthUser, userAgent?: string) {
   const sessionId = crypto.randomUUID();
   const familyId = crypto.randomUUID();
   const secret = crypto.randomBytes(48).toString("base64url");
@@ -58,12 +81,12 @@ async function createSession(user, userAgent?: string) {
   };
 }
 
-async function validateToken(token) {
-  const payload = verifyToken(token) as JwtPayload & {
-    sid: string;
-    id: number;
-  };
-  const { rows } = await db.query(
+async function validateToken(token: string | null): Promise<AccessPayload> {
+  if (!token) throw new HttpError(401, "Unauthorized");
+  const decoded = verifyToken(token);
+  if (typeof decoded === "string") throw new HttpError(401, "Unauthorized");
+  const payload = decoded as unknown as AccessPayload;
+  const { rows } = await db.query<AuthUser>(
     `SELECT 1 FROM auth_sessions
      WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()`,
     [payload.sid, payload.id],
@@ -72,8 +95,9 @@ async function validateToken(token) {
   return payload;
 }
 
-async function refresh(refreshToken, userAgent?: string) {
-  const parts = (refreshToken || "").split(".");
+async function refresh(refreshToken: unknown, userAgent?: string) {
+  const tokenText = typeof refreshToken === "string" ? refreshToken : "";
+  const parts = tokenText.split(".");
   if (parts.length !== 2) throw new HttpError(401, "Invalid refresh token");
   const client = await db.pool.connect();
   try {
@@ -88,7 +112,7 @@ async function refresh(refreshToken, userAgent?: string) {
     const session = result.rows[0];
     if (
       !session ||
-      session.refresh_token_hash !== hashRefreshToken(refreshToken)
+      session.refresh_token_hash !== hashRefreshToken(tokenText)
     ) {
       if (session) {
         await client.query(
@@ -153,9 +177,9 @@ async function refresh(refreshToken, userAgent?: string) {
 }
 
 async function register(
-  username,
-  password,
-  displayName = username,
+  username: unknown,
+  password: unknown,
+  displayName: unknown = username,
   userAgent?: string,
 ) {
   const usernameText = validateText(username, "Username", 32);
@@ -171,9 +195,9 @@ async function register(
   if (passwordText.length < 6)
     throw new HttpError(400, "Password must be at least 6 characters");
   const name = validateText(displayName, "Display name", 64);
-  const hash = await bcrypt.hash(password, 12);
+  const hash = await bcrypt.hash(passwordText, 12);
   try {
-    const { rows } = await db.query(
+    const { rows } = await db.query<AuthUser>(
       `INSERT INTO users (username, display_name, password_hash)
        VALUES ($1, $2, $3)
        RETURNING id, username, display_name AS "displayName",
@@ -189,16 +213,18 @@ async function register(
   }
 }
 
-async function login(username, password, userAgent?: string) {
+async function login(username: unknown, password: unknown, userAgent?: string) {
   const usernameText = validateText(username, "Username", 32);
   if (!/^[a-zA-Z0-9_]+$/.test(usernameText)) {
     throw new HttpError(401, "Invalid username or password");
   }
-  const { rows } = await db.query("SELECT * FROM users WHERE username = $1", [
-    usernameText,
-  ]);
+  const { rows } = await db.query<UserRow>(
+    "SELECT * FROM users WHERE username = $1",
+    [usernameText],
+  );
   const row = rows[0];
-  if (!row || !(await bcrypt.compare(password || "", row.password_hash))) {
+  const passwordText = typeof password === "string" ? password : "";
+  if (!row || !(await bcrypt.compare(passwordText, row.password_hash))) {
     throw new HttpError(401, "Invalid username or password");
   }
   const user = {
@@ -211,23 +237,23 @@ async function login(username, password, userAgent?: string) {
   return { user, ...(await createSession(user, userAgent)) };
 }
 
-async function updateDisplayName(userId, displayName) {
+async function updateDisplayName(userId: number, displayName: unknown) {
   const name = validateText(displayName, "Display name", 64);
   if (!name) throw new HttpError(400, "Display name is required");
   if (name.length > 64)
     throw new HttpError(400, "Display name must be at most 64 characters");
-  const { rows } = await db.query(
+  const { rows } = await db.query<AuthUser>(
     'UPDATE users SET display_name = $1 WHERE id = $2 RETURNING id, username, display_name AS "displayName", avatar_url AS "avatarUrl", bio',
     [name, userId],
   );
   return rows[0];
 }
 
-async function updateBio(userId, bio) {
+async function updateBio(userId: number, bio: unknown) {
   const text = validateText(bio, "Bio", 500, false);
   if (text.length > 500)
     throw new HttpError(400, "Bio must be at most 500 characters");
-  const { rows } = await db.query(
+  const { rows } = await db.query<AuthUser>(
     `UPDATE users SET bio = $1 WHERE id = $2
      RETURNING id, username, display_name AS "displayName", avatar_url AS "avatarUrl", bio`,
     [text, userId],
@@ -235,12 +261,12 @@ async function updateBio(userId, bio) {
   return rows[0];
 }
 
-async function updateAvatar(userId, filename) {
+async function updateAvatar(userId: number, filename: string) {
   const previous = await db.query(
     'SELECT avatar_url AS "avatarUrl" FROM users WHERE id = $1',
     [userId],
   );
-  const { rows } = await db.query(
+  const { rows } = await db.query<AuthUser>(
     `UPDATE users SET avatar_url = $1 WHERE id = $2
      RETURNING id, username, display_name AS "displayName", avatar_url AS "avatarUrl", bio`,
     [`/uploads/${filename}`, userId],
@@ -248,25 +274,30 @@ async function updateAvatar(userId, filename) {
   return { user: rows[0], oldAvatarUrl: previous.rows[0]?.avatarUrl };
 }
 
-async function revokeSession(userId, sessionId) {
+async function revokeSession(userId: number, sessionId: number | string) {
   await db.query(
     "UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, now()) WHERE id = $1 AND user_id = $2",
     [sessionId, userId],
   );
 }
 
-async function revokeAllSessions(userId) {
+async function revokeAllSessions(userId: number) {
   await db.query(
     "UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, now()) WHERE user_id = $1",
     [userId],
   );
 }
 
-async function changePassword(userId, currentPassword, newPassword, userAgent) {
+async function changePassword(
+  userId: number,
+  currentPassword: unknown,
+  newPassword: unknown,
+  userAgent?: string,
+) {
   const nextPassword = validateText(newPassword, "New password", 256);
   if (nextPassword.length < 6)
     throw new HttpError(400, "New password must be at least 6 characters");
-  const existing = await db.query(
+  const existing = await db.query<{ password_hash: string }>(
     "SELECT password_hash FROM users WHERE id = $1",
     [userId],
   );
@@ -284,7 +315,7 @@ async function changePassword(userId, currentPassword, newPassword, userAgent) {
     );
   }
   const hash = await bcrypt.hash(nextPassword, 12);
-  const { rows } = await db.query(
+  const { rows } = await db.query<AuthUser>(
     `UPDATE users SET password_hash = $1 WHERE id = $2
      RETURNING id, username, display_name AS "displayName", avatar_url AS "avatarUrl", bio`,
     [hash, userId],
@@ -293,7 +324,7 @@ async function changePassword(userId, currentPassword, newPassword, userAgent) {
   return { user: rows[0], ...(await createSession(rows[0], userAgent)) };
 }
 
-async function deleteAccount(userId, password) {
+async function deleteAccount(userId: number, password: unknown) {
   const current = validateText(password, "Password", 256);
   const client = await db.pool.connect();
   try {
@@ -317,7 +348,7 @@ async function deleteAccount(userId, password) {
   }
 }
 
-async function listSessions(userId, currentSessionId) {
+async function listSessions(userId: number, currentSessionId: string) {
   const { rows } = await db.query(
     `SELECT id, created_at AS "createdAt", last_used_at AS "lastUsedAt",
             expires_at AS "expiresAt", user_agent AS "userAgent",

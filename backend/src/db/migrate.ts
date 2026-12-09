@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import db from "../config/db";
 
-async function migrate() {
+async function migrate(): Promise<void> {
   await db.query(
     `CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now())`,
   );

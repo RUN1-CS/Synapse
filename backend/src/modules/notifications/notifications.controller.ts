@@ -6,7 +6,7 @@ export const list = asyncHandler(async (req, res) => {
 });
 
 export const markRead = asyncHandler(async (req, res) => {
-  await service.markRead(req.user.id, req.params.notificationId);
+  await service.markRead(req.user.id, String(req.params.notificationId));
   res.json({ ok: true });
 });
 

@@ -1,9 +1,10 @@
 import crypto from "crypto";
 import { HttpError } from "../utils/httpError";
+import type { NextFunction, Request, Response } from "express";
 
-function duplicateRequest(windowMs) {
-  const recent = new Map();
-  return (req, _res, next) => {
+function duplicateRequest(windowMs: number) {
+  const recent = new Map<string, number>();
+  return (req: Request, _res: Response, next: NextFunction): void => {
     if (!["POST", "PATCH", "DELETE"].includes(req.method)) {
       next();
       return;
