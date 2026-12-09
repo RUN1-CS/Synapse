@@ -154,7 +154,9 @@ async function register(username, password, displayName = username, userAgent) {
     );
     return { user: rows[0], ...(await createSession(rows[0], userAgent)) };
   } catch (e) {
-    if (e.code === '23505') throw new HttpError(409, 'Username already taken');
+    if (e instanceof Error && 'code' in e && e.code === '23505') {
+      throw new HttpError(409, 'Username already taken');
+    }
     throw e;
   }
 }

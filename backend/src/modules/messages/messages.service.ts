@@ -35,7 +35,15 @@ function columns() {
     END AS status`;
 }
 
-async function listByConversation(conversationId, userId, { limit, before, after } = {}) {
+async function listByConversation(
+  conversationId,
+  userId,
+  { limit, before, after }: {
+    limit?: number | string;
+    before?: number | string;
+    after?: number | string;
+  } = {}
+) {
   await conversations.assertMember(conversationId, userId);
   if ((before !== undefined && !Number.isSafeInteger(Number(before))) ||
       (after !== undefined && !Number.isSafeInteger(Number(after)))) {

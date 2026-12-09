@@ -12,6 +12,7 @@ const conversations = require("../modules/conversations/conversations.service");
 
 const conversationKey = (id) => `conversation:${id}`;
 const userKey = (id) => `user:${id}`;
+const errorMessage = (error) => error instanceof Error ? error.message : String(error);
 
 module.exports = function initSockets(httpServer) {
   const io = new Server(httpServer, { cors: { origin: "*" } });
@@ -70,9 +71,9 @@ module.exports = function initSockets(httpServer) {
           socket.user.id,
         );
         socket.join(conversationKey(conversationId));
-        if (typeof ack === "function") ack({ ok: true, message: msg });
+        if (typeof ack === "function") ack({ ok: true });
       } catch (e) {
-        if (typeof ack === "function") ack({ ok: false, error: e.message });
+        if (typeof ack === "function") ack({ ok: false, error: errorMessage(e) });
       }
     });
     socket.on("leave_conversation", (conversationId) =>
@@ -112,7 +113,7 @@ module.exports = function initSockets(httpServer) {
           io.to(userKey(rows[0].recipientId)).emit("message_notification", msg);
         if (typeof ack === "function") ack({ ok: true });
       } catch (e) {
-        if (typeof ack === "function") ack({ ok: false, error: e.message });
+        if (typeof ack === "function") ack({ ok: false, error: errorMessage(e) });
       }
     });
     socket.on("message:delivered", async ({ messageId }, ack) => {
@@ -137,7 +138,7 @@ module.exports = function initSockets(httpServer) {
         }
         if (typeof ack === "function") ack({ ok: true });
       } catch (e) {
-        if (typeof ack === "function") ack({ ok: false, error: e.message });
+        if (typeof ack === "function") ack({ ok: false, error: errorMessage(e) });
       }
     });
     socket.on("message:read", async ({ conversationId, messageId }, ack) => {
@@ -164,7 +165,7 @@ module.exports = function initSockets(httpServer) {
         }
         if (typeof ack === "function") ack({ ok: true });
       } catch (e) {
-        if (typeof ack === "function") ack({ ok: false, error: e.message });
+        if (typeof ack === "function") ack({ ok: false, error: errorMessage(e) });
       }
     });
   });
