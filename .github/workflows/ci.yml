@@ -125,10 +125,10 @@ jobs:
         run: npm run build
       - name: Apply migrations
         working-directory: backend
-        run: node dist/src/db/migrate.js
+        run: node dist/src/db/migrate-cli.js
       - name: Re-apply migrations (must be a no-op)
         working-directory: backend
-        run: node dist/src/db/migrate.js
+        run: node dist/src/db/migrate-cli.js
       - name: Verify migrations
         working-directory: backend
         run: |
