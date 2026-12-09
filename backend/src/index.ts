@@ -1,8 +1,8 @@
-const http = require('http');
-const { port } = require('./config/env');
-const migrate = require('./db/migrate');
-const app = require('./app');
-const initSockets = require('./sockets');
+import http from "http";
+import { port } from "./config/env";
+import migrate from "./db/migrate";
+import app from "./app";
+import initSockets from "./sockets";
 
 (async () => {
   await migrate();

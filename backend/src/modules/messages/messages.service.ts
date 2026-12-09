@@ -1,13 +1,13 @@
-const db = require('../../config/db');
-const { HttpError } = require('../../utils/httpError');
-const conversations = require('../conversations/conversations.service');
-const {
+import db from "../../config/db";
+import { HttpError } from "../../utils/httpError";
+import * as conversations from "../conversations/conversations.service";
+import {
   messageMaxLength,
   messageRateLimitWindowSeconds,
   messageRateLimitMaxMessages,
   messageHistoryPageSize,
-} = require('../../config/env');
-const { text: validateText } = require('../../middleware/validate');
+} from "../../config/env";
+import { text as validateText } from "../../middleware/validate";
 
 function columns() {
   return `m.id, m.conversation_id AS "conversationId", m.user_id AS "userId",
@@ -38,19 +38,28 @@ function columns() {
 async function listByConversation(
   conversationId,
   userId,
-  { limit, before, after }: {
+  {
+    limit,
+    before,
+    after,
+  }: {
     limit?: number | string;
     before?: number | string;
     after?: number | string;
-  } = {}
+  } = {},
 ) {
   await conversations.assertMember(conversationId, userId);
-  if ((before !== undefined && !Number.isSafeInteger(Number(before))) ||
-      (after !== undefined && !Number.isSafeInteger(Number(after)))) {
-    throw new HttpError(400, 'Invalid message cursor');
+  if (
+    (before !== undefined && !Number.isSafeInteger(Number(before))) ||
+    (after !== undefined && !Number.isSafeInteger(Number(after)))
+  ) {
+    throw new HttpError(400, "Invalid message cursor");
   }
-  const pageSize = Math.min(Number(limit) || messageHistoryPageSize, messageHistoryPageSize);
-  let where = 'm.conversation_id = $1';
+  const pageSize = Math.min(
+    Number(limit) || messageHistoryPageSize,
+    messageHistoryPageSize,
+  );
+  let where = "m.conversation_id = $1";
   const params = [conversationId, userId];
   if (before) {
     params.push(Number(before));
@@ -63,34 +72,36 @@ async function listByConversation(
   params.push(pageSize);
   const { rows } = await db.query(
     `SELECT ${columns()} FROM messages m JOIN users u ON u.id = m.user_id
-     WHERE ${where} ORDER BY m.id ${after ? 'ASC' : 'DESC'} LIMIT $${params.length}`,
-    params
+     WHERE ${where} ORDER BY m.id ${after ? "ASC" : "DESC"} LIMIT $${params.length}`,
+    params,
   );
   return after ? rows : rows.reverse();
 }
 
 async function create({ conversationId, userId, content, clientMessageId }) {
   await conversations.assertMember(conversationId, userId);
-  const messageText = validateText(content, 'Message', messageMaxLength);
-  if (clientMessageId !== undefined &&
-      (typeof clientMessageId !== 'string' || clientMessageId.length > 128)) {
-    throw new HttpError(400, 'Invalid client message ID');
+  const messageText = validateText(content, "Message", messageMaxLength);
+  if (
+    clientMessageId !== undefined &&
+    (typeof clientMessageId !== "string" || clientMessageId.length > 128)
+  ) {
+    throw new HttpError(400, "Invalid client message ID");
   }
   if (clientMessageId) {
     const existing = await db.query(
       `SELECT ${columns()} FROM messages m JOIN users u ON u.id = m.user_id
        WHERE m.user_id = $1 AND m.client_message_id = $3`,
-      [userId, userId, clientMessageId]
+      [userId, userId, clientMessageId],
     );
     if (existing.rows[0]) return existing.rows[0];
   }
   const recent = await db.query(
     `SELECT COUNT(*)::int AS count FROM messages
      WHERE user_id = $1 AND created_at >= now() - ($2 * interval '1 second')`,
-    [userId, messageRateLimitWindowSeconds]
+    [userId, messageRateLimitWindowSeconds],
   );
   if (recent.rows[0].count >= messageRateLimitMaxMessages) {
-    throw new HttpError(429, 'Message sending limit reached');
+    throw new HttpError(429, "Message sending limit reached");
   }
   const { rows } = await db.query(
     `WITH m AS (
@@ -100,22 +111,22 @@ async function create({ conversationId, userId, content, clientMessageId }) {
        WHERE client_message_id IS NOT NULL DO NOTHING
        RETURNING *
      ) SELECT ${columns()} FROM m JOIN users u ON u.id = m.user_id`,
-    [conversationId, userId, messageText, clientMessageId || null]
+    [conversationId, userId, messageText, clientMessageId || null],
   );
   if (!rows[0] && clientMessageId) {
     const existing = await db.query(
       `SELECT ${columns()} FROM messages m JOIN users u ON u.id = m.user_id
        WHERE m.user_id = $1 AND m.client_message_id = $3`,
-      [userId, userId, clientMessageId]
+      [userId, userId, clientMessageId],
     );
     if (existing.rows[0]) return existing.rows[0];
-    throw new HttpError(409, 'Message submission conflict');
+    throw new HttpError(409, "Message submission conflict");
   }
   const message = rows[0];
   const recipient = await db.query(
     `SELECT CASE WHEN user_one_id = $1 THEN user_two_id ELSE user_one_id END AS "recipientId"
      FROM conversations WHERE id = $2`,
-    [userId, conversationId]
+    [userId, conversationId],
   );
   if (recipient.rows[0]) {
     const recipientId = recipient.rows[0].recipientId;
@@ -124,13 +135,13 @@ async function create({ conversationId, userId, content, clientMessageId }) {
               EXISTS (SELECT 1 FROM blocked_users WHERE
                 (blocker_id = $1 AND blocked_id = $2) OR
                 (blocker_id = $2 AND blocked_id = $1)) AS blocked`,
-      [recipientId, userId]
+      [recipientId, userId],
     );
     if (!suppressed.rows[0].muted && !suppressed.rows[0].blocked) {
       await db.query(
         `INSERT INTO notifications (recipient_id, actor_id, type, conversation_id)
          VALUES ($1, $2, 'message', $3)`,
-        [recipientId, userId, conversationId]
+        [recipientId, userId, conversationId],
       );
     }
   }
@@ -146,7 +157,7 @@ async function markDelivered(messageId, userId) {
        AND (c.user_one_id = $2 OR c.user_two_id = $2)
      ON CONFLICT DO NOTHING
      RETURNING message_id AS "messageId"`,
-    [messageId, userId]
+    [messageId, userId],
   );
   return result.rows[0] || null;
 }
@@ -162,9 +173,9 @@ async function markRead(conversationId, userId, messageId) {
        conversation_reads.last_read_message_id, EXCLUDED.last_read_message_id
      ), read_at = now()
      RETURNING last_read_message_id AS "messageId"`,
-    [conversationId, userId, messageId]
+    [conversationId, userId, messageId],
   );
   return result.rows[0] || null;
 }
 
-module.exports = { listByConversation, create, markDelivered, markRead };
+export { listByConversation, create, markDelivered, markRead };

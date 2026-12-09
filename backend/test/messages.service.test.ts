@@ -1,16 +1,17 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
+import test from 'node:test';
+import assert from 'node:assert/strict';
 
-const db = require('../src/config/db');
-const conversations = require('../src/modules/conversations/conversations.service');
-const messages = require('../src/modules/messages/messages.service');
+import db from '../src/config/db';
+import * as conversations from '../src/modules/conversations/conversations.service';
+import * as messages from '../src/modules/messages/messages.service';
 
 const originalQuery = db.query;
-const originalAssertMember = conversations.assertMember;
+const mutableConversations = conversations as any;
+const originalAssertMember = mutableConversations.assertMember;
 
 test.afterEach(() => {
   db.query = originalQuery;
-  conversations.assertMember = originalAssertMember;
+  mutableConversations.assertMember = originalAssertMember;
 });
 
 test('create returns the persisted message for an idempotent retry', async () => {
@@ -23,7 +24,7 @@ test('create returns the persisted message for an idempotent retry', async () =>
     status: 'sent',
   };
   let calls = 0;
-  conversations.assertMember = async () => {};
+  mutableConversations.assertMember = async () => {};
   db.query = async (sql) => {
     calls += 1;
     if (sql.includes('WHERE m.user_id = $1 AND m.client_message_id = $3')) {
@@ -44,7 +45,7 @@ test('create returns the persisted message for an idempotent retry', async () =>
 });
 
 test('create rejects an invalid client message ID before persistence', async () => {
-  conversations.assertMember = async () => {};
+  mutableConversations.assertMember = async () => {};
   db.query = async () => {
     throw new Error('database should not be queried');
   };
@@ -56,14 +57,14 @@ test('create rejects an invalid client message ID before persistence', async () 
       content: 'hello',
       clientMessageId: 'x'.repeat(129),
     }),
-    (error) => error.status === 400 &&
+    (error: any) => error.status === 400 &&
       error.message === 'Invalid client message ID'
   );
 });
 
 test('listByConversation applies after cursor in ascending order', async () => {
   let query;
-  conversations.assertMember = async () => {};
+  mutableConversations.assertMember = async () => {};
   db.query = async (sql, params) => {
     query = { sql, params };
     return { rows: [{ id: 22 }, { id: 23 }] };
@@ -97,7 +98,7 @@ test('markDelivered is idempotent at the database boundary', async () => {
 test('markRead requires conversation membership and returns the read cursor', async () => {
   let query;
   let memberCheck;
-  conversations.assertMember = async (...args) => {
+  mutableConversations.assertMember = async (...args: any[]) => {
     memberCheck = args;
   };
   db.query = async (sql, params) => {

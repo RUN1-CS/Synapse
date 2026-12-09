@@ -1,8 +1,8 @@
-const { HttpError } = require('../utils/httpError');
+import { HttpError } from "../utils/httpError";
 
 const text = (value, name, max, required = true) => {
-  if (typeof value !== 'string') {
-    if (!required && (value === undefined || value === null)) return '';
+  if (typeof value !== "string") {
+    if (!required && (value === undefined || value === null)) return "";
     throw new HttpError(400, `${name} must be text`);
   }
   const result = value.trim();
@@ -13,10 +13,11 @@ const text = (value, name, max, required = true) => {
 
 function bodySize(maxBytes) {
   return (req, _res, next) => {
-    const length = Number(req.headers['content-length'] || 0);
-    if (length > maxBytes) throw new HttpError(413, 'Request payload is too large');
+    const length = Number(req.headers["content-length"] || 0);
+    if (length > maxBytes)
+      throw new HttpError(413, "Request payload is too large");
     next();
   };
 }
 
-module.exports = { text, bodySize };
+export { text, bodySize };

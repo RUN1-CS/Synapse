@@ -1,4 +1,4 @@
-const db = require('../../config/db');
+import db from "../../config/db";
 
 async function list(userId) {
   const { rows } = await db.query(
@@ -11,15 +11,15 @@ async function list(userId) {
      LEFT JOIN users a ON a.id = n.actor_id
      WHERE n.recipient_id = $1 AND n.read_at IS NULL
      ORDER BY n.id DESC`,
-    [userId]
+    [userId],
   );
   return rows;
 }
 
 async function markRead(userId, notificationId) {
   await db.query(
-    'UPDATE notifications SET read_at = now() WHERE id = $1 AND recipient_id = $2',
-    [notificationId, userId]
+    "UPDATE notifications SET read_at = now() WHERE id = $1 AND recipient_id = $2",
+    [notificationId, userId],
   );
 }
 
@@ -27,15 +27,15 @@ async function markConversationRead(userId, conversationId) {
   await db.query(
     `UPDATE notifications SET read_at = now()
      WHERE recipient_id = $1 AND conversation_id = $2 AND read_at IS NULL`,
-    [userId, conversationId]
+    [userId, conversationId],
   );
 }
 
 async function markAllRead(userId) {
   await db.query(
-    'UPDATE notifications SET read_at = now() WHERE recipient_id = $1 AND read_at IS NULL',
-    [userId]
+    "UPDATE notifications SET read_at = now() WHERE recipient_id = $1 AND read_at IS NULL",
+    [userId],
   );
 }
 
-module.exports = { list, markRead, markConversationRead, markAllRead };
+export { list, markRead, markConversationRead, markAllRead };

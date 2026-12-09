@@ -1,37 +1,47 @@
-const { Server } = require("socket.io");
-const db = require("../config/db");
-const { validateToken } = require("../modules/auth/auth.service");
-const {
+import { Server, Socket } from "socket.io";
+import db from "../config/db";
+import { validateToken } from "../modules/auth/auth.service";
+import {
   websocketRateLimitWindowSeconds,
   websocketRateLimitMaxEvents,
   websocketConnectionWindowSeconds,
   websocketConnectionMaxAttempts,
-} = require("../config/env");
-const messages = require("../modules/messages/messages.service");
-const conversations = require("../modules/conversations/conversations.service");
+} from "../config/env";
+import * as messages from "../modules/messages/messages.service";
+import * as conversations from "../modules/conversations/conversations.service";
+
+type AuthSocket = Socket & { user: any };
 
 const conversationKey = (id) => `conversation:${id}`;
 const userKey = (id) => `user:${id}`;
-const errorMessage = (error) => error instanceof Error ? error.message : String(error);
+const errorMessage = (error) =>
+  error instanceof Error ? error.message : String(error);
 
-module.exports = function initSockets(httpServer) {
+export default function initSockets(httpServer) {
   const io = new Server(httpServer, { cors: { origin: "*" } });
   const connections = new Map();
 
   // Authenticate every connection with the JWT sent in the handshake.
   io.use(async (socket, next) => {
+    const authSocket = socket as AuthSocket;
     try {
       const now = Date.now();
       const key = socket.handshake.address;
       const current = connections.get(key);
       if (connections.size > 10000) {
         for (const [address, entry] of connections) {
-          if (now - entry.startedAt >= websocketConnectionWindowSeconds * 1000) {
+          if (
+            now - entry.startedAt >=
+            websocketConnectionWindowSeconds * 1000
+          ) {
             connections.delete(address);
           }
         }
       }
-      if (!current || now - current.startedAt >= websocketConnectionWindowSeconds * 1000) {
+      if (
+        !current ||
+        now - current.startedAt >= websocketConnectionWindowSeconds * 1000
+      ) {
         connections.set(key, { startedAt: now, count: 1 });
       } else {
         current.count += 1;
@@ -40,7 +50,7 @@ module.exports = function initSockets(httpServer) {
           return;
         }
       }
-      socket.user = await validateToken(socket.handshake.auth.token);
+      authSocket.user = await validateToken(socket.handshake.auth.token);
       next();
     } catch {
       next(new Error("unauthorized"));
@@ -48,6 +58,7 @@ module.exports = function initSockets(httpServer) {
   });
 
   io.on("connection", (socket) => {
+    const authSocket = socket as AuthSocket;
     let eventWindowStarted = Date.now();
     let eventCount = 0;
     const allowEvent = () => {
@@ -59,30 +70,35 @@ module.exports = function initSockets(httpServer) {
       eventCount += 1;
       return eventCount <= websocketRateLimitMaxEvents;
     };
-    socket.join(userKey(socket.user.id));
+    socket.join(userKey(authSocket.user.id));
     socket.on("join_conversation", async (conversationId, ack) => {
       if (!allowEvent()) {
-        if (typeof ack === "function") ack({ ok: false, error: "Too many events" });
+        if (typeof ack === "function")
+          ack({ ok: false, error: "Too many events" });
         return;
       }
       try {
         await conversations.assertMember(
           Number(conversationId),
-          socket.user.id,
+          authSocket.user.id,
         );
         socket.join(conversationKey(conversationId));
         if (typeof ack === "function") ack({ ok: true });
       } catch (e) {
-        if (typeof ack === "function") ack({ ok: false, error: errorMessage(e) });
+        if (typeof ack === "function")
+          ack({ ok: false, error: errorMessage(e) });
       }
     });
-    socket.on("leave_conversation", (conversationId) =>
-      allowEvent() && socket.leave(conversationKey(conversationId)),
+    socket.on(
+      "leave_conversation",
+      (conversationId) =>
+        allowEvent() && socket.leave(conversationKey(conversationId)),
     );
 
     socket.on("send_message", async (payload, ack) => {
       if (!allowEvent()) {
-        if (typeof ack === "function") ack({ ok: false, error: "Too many events" });
+        if (typeof ack === "function")
+          ack({ ok: false, error: "Too many events" });
         return;
       }
       try {
@@ -92,7 +108,7 @@ module.exports = function initSockets(httpServer) {
         const { conversationId, content, clientMessageId } = payload;
         const msg = await messages.create({
           conversationId,
-          userId: socket.user.id,
+          userId: authSocket.user.id,
           content,
           clientMessageId,
         });
@@ -107,26 +123,31 @@ module.exports = function initSockets(httpServer) {
                WHERE (b.blocker_id = $1 AND b.blocked_id = CASE WHEN c.user_one_id = $1 THEN c.user_two_id ELSE c.user_one_id END)
                   OR (b.blocker_id = CASE WHEN c.user_one_id = $1 THEN c.user_two_id ELSE c.user_one_id END AND b.blocked_id = $1)) AS blocked
            FROM conversations c WHERE c.id = $2`,
-          [socket.user.id, conversationId],
+          [authSocket.user.id, conversationId],
         );
         if (rows[0] && !rows[0].muted && !rows[0].blocked)
           io.to(userKey(rows[0].recipientId)).emit("message_notification", msg);
         if (typeof ack === "function") ack({ ok: true });
       } catch (e) {
-        if (typeof ack === "function") ack({ ok: false, error: errorMessage(e) });
+        if (typeof ack === "function")
+          ack({ ok: false, error: errorMessage(e) });
       }
     });
     socket.on("message:delivered", async ({ messageId }, ack) => {
       if (!allowEvent()) {
-        if (typeof ack === "function") ack({ ok: false, error: "Too many events" });
+        if (typeof ack === "function")
+          ack({ ok: false, error: "Too many events" });
         return;
       }
       try {
-        const status = await messages.markDelivered(Number(messageId), socket.user.id);
+        const status = await messages.markDelivered(
+          Number(messageId),
+          authSocket.user.id,
+        );
         if (status) {
           const { rows } = await db.query(
             'SELECT user_id AS "senderId", conversation_id AS "conversationId" FROM messages WHERE id = $1',
-            [messageId]
+            [messageId],
           );
           if (rows[0]) {
             io.to(userKey(rows[0].senderId)).emit("message:delivered", {
@@ -138,37 +159,45 @@ module.exports = function initSockets(httpServer) {
         }
         if (typeof ack === "function") ack({ ok: true });
       } catch (e) {
-        if (typeof ack === "function") ack({ ok: false, error: errorMessage(e) });
+        if (typeof ack === "function")
+          ack({ ok: false, error: errorMessage(e) });
       }
     });
     socket.on("message:read", async ({ conversationId, messageId }, ack) => {
       if (!allowEvent()) {
-        if (typeof ack === "function") ack({ ok: false, error: "Too many events" });
+        if (typeof ack === "function")
+          ack({ ok: false, error: "Too many events" });
         return;
       }
       try {
         const status = await messages.markRead(
-          Number(conversationId), socket.user.id, Number(messageId)
+          Number(conversationId),
+          authSocket.user.id,
+          Number(messageId),
         );
         if (status) {
           const { rows } = await db.query(
             'SELECT user_one_id AS "userOneId", user_two_id AS "userTwoId" FROM conversations WHERE id = $1',
-            [conversationId]
+            [conversationId],
           );
-          const other = rows[0]?.userOneId === socket.user.id
-            ? rows[0]?.userTwoId : rows[0]?.userOneId;
-          if (other) io.to(userKey(other)).emit("message:read", {
-            conversationId: Number(conversationId),
-            messageId: Number(messageId),
-            status: "read",
-          });
+          const other =
+            rows[0]?.userOneId === authSocket.user.id
+              ? rows[0]?.userTwoId
+              : rows[0]?.userOneId;
+          if (other)
+            io.to(userKey(other)).emit("message:read", {
+              conversationId: Number(conversationId),
+              messageId: Number(messageId),
+              status: "read",
+            });
         }
         if (typeof ack === "function") ack({ ok: true });
       } catch (e) {
-        if (typeof ack === "function") ack({ ok: false, error: errorMessage(e) });
+        if (typeof ack === "function")
+          ack({ ok: false, error: errorMessage(e) });
       }
     });
   });
 
   return io;
-};
+}

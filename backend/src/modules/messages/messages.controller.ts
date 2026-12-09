@@ -1,14 +1,16 @@
-const service = require('./messages.service');
-const { asyncHandler } = require('../../utils/httpError');
+import * as service from "./messages.service";
+import { asyncHandler } from "../../utils/httpError";
 
-exports.listByConversation = asyncHandler(async (req, res) => {
-  res.json(await service.listByConversation(
-    Number(req.params.conversationId),
-    req.user.id,
-    {
-      limit: req.query.limit,
-      before: req.query.before,
-      after: req.query.after,
-    }
-  ));
+export const listByConversation = asyncHandler(async (req, res) => {
+  res.json(
+    await service.listByConversation(
+      Number(req.params.conversationId),
+      req.user.id,
+      {
+        limit: req.query.limit,
+        before: req.query.before,
+        after: req.query.after,
+      },
+    ),
+  );
 });

@@ -1,4 +1,4 @@
-const { HttpError } = require('../utils/httpError');
+import { HttpError } from "../utils/httpError";
 
 function rateLimit({ windowMs, max, key = (req) => req.ip }) {
   const buckets = new Map();
@@ -18,11 +18,16 @@ function rateLimit({ windowMs, max, key = (req) => req.ip }) {
     }
     current.count += 1;
     if (current.count > max) {
-      const retryAfter = Math.ceil((windowMs - (now - current.startedAt)) / 1000);
-      throw new HttpError(429, `Too many requests. Try again in ${retryAfter} seconds`);
+      const retryAfter = Math.ceil(
+        (windowMs - (now - current.startedAt)) / 1000,
+      );
+      throw new HttpError(
+        429,
+        `Too many requests. Try again in ${retryAfter} seconds`,
+      );
     }
     next();
   };
 }
 
-module.exports = rateLimit;
+export default rateLimit;
