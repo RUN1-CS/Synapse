@@ -60,17 +60,6 @@ for (const project of ["backend"]) {
   }
 }
 
-const flutterDirectory = resolve(repositoryRoot, "flutter_app");
-try {
-  await readFile(resolve(flutterDirectory, "pubspec.lock"), "utf8");
-  await readFile(resolve(flutterDirectory, "pubspec.yaml"), "utf8");
-} catch (error) {
-  console.error(`flutter_app: pubspec.yaml or pubspec.lock is missing.`);
-  hasErrors = true;
-}
-
 if (hasErrors) process.exitCode = 1;
 else
-  console.log(
-    "Npm and Flutter dependency manifests are present and consistent.",
-  );
+  console.log("Backend npm dependency manifests are present and consistent.");

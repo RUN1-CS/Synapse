@@ -13,6 +13,3 @@ updates:
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: weekly }
-  - package-ecosystem: docker
-    directory: /flutter_app
-    schedule: { interval: weekly }

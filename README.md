@@ -1,29 +1,25 @@
 # Synapse
 
-Synapse is a Flutter direct-messaging application with a Node.js/Express
-backend, PostgreSQL persistence, and Socket.IO real-time events. The web client
-is served by nginx and the complete local stack can be run with Docker Compose.
+Synapse is a native desktop direct-messaging application. Its client is written
+in C++17 with Qt 6 and QML; its backend is Node.js/Express with PostgreSQL
+persistence and Socket.IO real-time events.
 
-## Current status
+The desktop client communicates with the backend over HTTP and Socket.IO. The
+backend remains independently deployable and can be run with Docker Compose;
+the desktop application runs natively on the user's machine.
 
-The core direct-message experience is implemented, including:
+## Features
 
 - Registration, login, short-lived access tokens, and rotating refresh tokens.
 - Per-device sessions, session revocation, logout-all-devices, and password changes.
-- Password-confirmed permanent account deletion, including related data and avatars.
+- Password-confirmed permanent account deletion.
 - User profiles with usernames, display names, bios, and WebP avatars.
 - Searchable users, friend requests, friendships, muting, and blocking.
-- Direct conversations with persisted message history.
-- Real-time messaging over Socket.IO with HTTP history and recovery.
-- `pending`, `sent`, `delivered`, and `read` message lifecycle states.
-- Client-message idempotency to prevent duplicate submissions.
-- Pagination, reconnect synchronization, delivery acknowledgements, and read cursors.
+- Direct conversations with persisted message history and real-time updates.
+- Message delivery/read states, idempotent sends, pagination, and reconnect recovery.
 - Persisted notifications, unread indicators, and notification center support.
 - Light/dark presets and customizable theme colors.
-- Configurable request, upload, authentication, message, WebSocket, and duplicate
-  request limits.
-- Automated backend and Flutter test coverage for authentication and messaging
-  synchronization behavior.
+- System keyring storage for session credentials when QtKeychain is available.
 
 Group conversations, attachments beyond profile pictures, push notifications,
 message editing/deletion, and voice/video features are not implemented yet.
@@ -32,7 +28,7 @@ See [TO-DO-LIST.md](./TO-DO-LIST.md) for the roadmap.
 ## Architecture
 
 ```text
-Flutter web client
+Native desktop client (C++17, Qt 6, QML)
         │ HTTP / Socket.IO
         ▼
 Node.js + Express + Socket.IO
@@ -41,112 +37,95 @@ Node.js + Express + Socket.IO
 PostgreSQL
 ```
 
-The backend runs migrations from
-`backend/src/db/migrations/` automatically on startup. PostgreSQL is the
-authoritative source for users, relationships, conversations, messages,
-notifications, sessions, delivery acknowledgements, and read cursors.
+The backend runs migrations from `backend/src/db/migrations/` automatically on
+startup. PostgreSQL is the authoritative source for users, relationships,
+conversations, messages, notifications, sessions, delivery acknowledgements,
+and read cursors.
 
-## Getting started with Docker
+## Run the backend with Docker Compose
 
 ### Prerequisites
 
 - Docker
 - Docker Compose
 
-Create a local environment file:
+Create a local environment file and replace the development JWT secret:
 
 ```bash
 cp .env.example .env
 ```
 
-Change `JWT_SECRET` to a long, random value before using the application outside
-local development. Start the stack:
+Start the database and backend:
 
 ```bash
 docker compose up --build
 ```
 
-Open the web client at <http://localhost:8080>. The backend health endpoint is
-available at <http://localhost:3000/health>.
-
-Stop the stack:
-
-```bash
-docker compose down
-```
-
-To remove the PostgreSQL data volume as well:
-
-```bash
-docker compose down -v
-```
+The backend health endpoint is available at <http://localhost:3000/health>.
+The Qt client connects to `http://localhost:3000` by default. Stop the services
+with `docker compose down`; add `-v` to also remove the PostgreSQL data volume.
 
 ## Configuration
 
-The backend reads environment variables through `backend/src/config/env.ts`.
-The complete example is in [.env.example](./.env.example).
+The backend reads settings through `backend/src/config/env.ts`. The complete
+environment template is in [.env.example](./.env.example).
 
-| Variable                                                                    | Purpose                              |                   Default |
-| --------------------------------------------------------------------------- | ------------------------------------ | ------------------------: |
-| `POSTGRES_USER`                                                             | PostgreSQL user                      |                    `chat` |
-| `POSTGRES_PASSWORD`                                                         | PostgreSQL password                  |           `chat_password` |
-| `POSTGRES_DB`                                                               | PostgreSQL database name             |                    `chat` |
-| `DATABASE_URL`                                                              | Backend PostgreSQL connection string |           Compose-derived |
-| `PORT`                                                                      | Backend HTTP port                    |                    `3000` |
-| `JWT_SECRET`                                                                | JWT signing secret                   | Development fallback only |
-| `JWT_MAX_LIFETIME_DAYS`                                                     | Maximum refresh/session lifetime     |                       `7` |
-| `JWT_ACCESS_LIFETIME_MINUTES`                                               | Access-token lifetime                |                      `15` |
-| `JSON_BODY_LIMIT_BYTES`                                                     | JSON request body limit              |                 `1048576` |
-| `AVATAR_MAX_BYTES`                                                          | Profile image upload limit           |                 `5242880` |
-| `MULTIPART_MAX_FIELDS` / `MULTIPART_MAX_PARTS`                              | Multipart request limits             |                `8` / `10` |
-| `HTTP_RATE_LIMIT_WINDOW_SECONDS` / `HTTP_RATE_LIMIT_MAX_REQUESTS`           | General HTTP throttling              |              `60` / `120` |
-| `AUTH_RATE_LIMIT_WINDOW_SECONDS` / `AUTH_RATE_LIMIT_MAX_REQUESTS`           | Authentication throttling            |              `900` / `10` |
-| `MESSAGE_RATE_LIMIT_WINDOW_SECONDS` / `MESSAGE_RATE_LIMIT_MAX_MESSAGES`     | Message sending limits               |               `60` / `30` |
-| `MESSAGE_MAX_LENGTH`                                                        | Maximum message length               |                    `4000` |
-| `MESSAGE_HISTORY_PAGE_SIZE`                                                 | Maximum history page size            |                      `50` |
-| `WEBSOCKET_RATE_LIMIT_WINDOW_SECONDS` / `WEBSOCKET_RATE_LIMIT_MAX_EVENTS`   | WebSocket event throttling           |               `10` / `40` |
-| `WEBSOCKET_CONNECTION_WINDOW_SECONDS` / `WEBSOCKET_CONNECTION_MAX_ATTEMPTS` | WebSocket connection throttling      |               `60` / `20` |
-| `DUPLICATE_REQUEST_WINDOW_SECONDS`                                          | Duplicate request suppression window |                      `10` |
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | PostgreSQL account and database | `chat` / `chat_password` / `chat` |
+| `DATABASE_URL` | Backend PostgreSQL connection string | Compose-derived |
+| `PORT` | Backend HTTP port | `3000` |
+| `JWT_SECRET` | JWT signing secret | Development fallback only |
+| `JWT_MAX_LIFETIME_DAYS` / `JWT_ACCESS_LIFETIME_MINUTES` | Session and access token lifetimes | `7` / `15` |
+| `JSON_BODY_LIMIT_BYTES` / `AVATAR_MAX_BYTES` | JSON request and avatar upload limits | `1048576` / `5242880` |
+| `MULTIPART_MAX_FIELDS` / `MULTIPART_MAX_PARTS` | Multipart request limits | `8` / `10` |
+| `HTTP_RATE_LIMIT_WINDOW_SECONDS` / `HTTP_RATE_LIMIT_MAX_REQUESTS` | General HTTP throttling | `60` / `120` |
+| `AUTH_RATE_LIMIT_WINDOW_SECONDS` / `AUTH_RATE_LIMIT_MAX_REQUESTS` | Authentication throttling | `900` / `10` |
+| `MESSAGE_RATE_LIMIT_WINDOW_SECONDS` / `MESSAGE_RATE_LIMIT_MAX_MESSAGES` | Message sending limits | `60` / `30` |
+| `MESSAGE_MAX_LENGTH` / `MESSAGE_HISTORY_PAGE_SIZE` | Message length and history page size | `4000` / `50` |
+| `WEBSOCKET_RATE_LIMIT_WINDOW_SECONDS` / `WEBSOCKET_RATE_LIMIT_MAX_EVENTS` | WebSocket event throttling | `10` / `40` |
+| `WEBSOCKET_CONNECTION_WINDOW_SECONDS` / `WEBSOCKET_CONNECTION_MAX_ATTEMPTS` | WebSocket connection throttling | `60` / `20` |
+| `DUPLICATE_REQUEST_WINDOW_SECONDS` | Duplicate request suppression window | `10` |
 
-When using Compose, the database and JWT settings are passed by
-[compose.yml](./compose.yml). Pass any additional limit overrides in the
-backend service's `environment` section when deploying them through Compose.
+Compose passes the database and JWT settings to the backend. Set any additional
+limit overrides in the backend service's `environment` section when deploying
+with Compose.
 
-## Local development
+## Build and run the Qt client
 
-### Backend
+See [app/README.md](./app/README.md) for platform dependencies and detailed
+build instructions. On Debian/Ubuntu, install the Qt 6 development packages
+listed there, then run:
+
+```bash
+cd app
+cmake --preset release
+cmake --build --preset release
+./build/release/synapse --api-url http://localhost:3000
+```
+
+The backend address can also be set with `SYNAPSE_API_URL` or changed on the
+login screen. To run against a backend on another device, use its reachable
+address instead of `localhost`.
+
+The app is currently packaged for Linux. It can also be built without
+QtKeychain using `-DSYNAPSE_USE_KEYCHAIN=OFF`; without a working system secret
+service, credentials stay in memory and are not written to a plaintext file.
+
+## Backend development
 
 ```bash
 cd backend
-npm install
+npm ci
 npm run dev
 ```
 
-The backend is written in TypeScript. `npm run build` compiles it to `backend/dist/`.
-The start and test scripts run the compiled JavaScript.
+The backend expects PostgreSQL and a `DATABASE_URL`. It exposes `/health`, REST
+APIs under `/api`, static avatars under `/uploads`, and Socket.IO at
+`/socket.io`. Use the Docker Compose database or provide a local PostgreSQL
+instance.
 
-The backend expects PostgreSQL and a `DATABASE_URL`. It exposes `/health`,
-REST APIs under `/api`, static avatars under `/uploads`, and Socket.IO at
-`/socket.io`.
-
-### Flutter client
-
-```bash
-cd flutter_app
-flutter pub get
-flutter run -d chrome
-```
-
-For a non-web target, override the backend URL:
-
-```bash
-flutter run --dart-define=API_URL=http://10.0.2.2:3000
-```
-
-The web client uses the current browser origin by default, which allows nginx
-to proxy `/api`, `/uploads`, and `/socket.io`.
-
-## Testing and validation
+## Testing
 
 Run backend tests:
 
@@ -155,50 +134,40 @@ cd backend
 npm test
 ```
 
-Run Flutter analysis and tests:
+Build and run the Qt client's tests:
 
 ```bash
-cd flutter_app
-flutter analyze
-flutter test
+cd app
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
 ```
 
-Build the Flutter web client:
-
-```bash
-cd flutter_app
-flutter build web
-```
-
-The test suites cover authentication input validation, message idempotency,
-cursor pagination, delivery/read persistence, model parsing, optimistic
-messages, persisted-message reconciliation, and reconnect synchronization.
+The C++ chat-logic tests run with fake API/socket implementations. The backend
+contract and QML smoke tests are skipped unless `SYNAPSE_TEST_BACKEND` points
+to a running backend. See [app/README.md](./app/README.md) for test environment
+details.
 
 ## Project structure
 
 ```text
-chat-app/
+Synapse/
+├── app/
+│   ├── src/                 # C++ client, API, realtime and state layers
+│   ├── qml/                 # Qt Quick pages and dialogs
+│   ├── tests/               # Client logic, contract and QML smoke tests
+│   └── CMakeLists.txt
 ├── backend/
 │   ├── src/
-│   │   ├── config/                 # Environment and PostgreSQL configuration
-│   │   ├── db/migrations/          # Ordered schema migrations
-│   │   ├── middleware/             # Validation, throttling, deduplication
-│   │   ├── modules/
-│   │   │   ├── auth/               # Auth, profiles, sessions, avatars
-│   │   │   ├── conversations/      # DMs, users, friendships, relationships
-│   │   │   ├── messages/           # History, lifecycle, idempotency
-│   │   │   └── notifications/      # Notification center APIs
-│   │   └── sockets/                # Socket.IO authentication and events
-│   └── test/                       # Node.js backend tests
-├── flutter_app/
-│   ├── lib/
-│   │   ├── core/                   # API client, configuration, themes
-│   │   └── features/               # Auth, chat, settings, profiles
-│   └── test/                       # Flutter tests
-├── compose.yml                     # PostgreSQL, backend, and web services
-├── .env.example                    # Configuration template
-├── TO-DO-LIST.md                   # Product roadmap
-└── README.md
+│   │   ├── config/          # Environment and PostgreSQL configuration
+│   │   ├── db/migrations/   # Ordered schema migrations
+│   │   ├── middleware/      # Validation, throttling, deduplication
+│   │   ├── modules/         # Auth, conversations, messages, notifications
+│   │   └── sockets/         # Socket.IO authentication and events
+│   └── test/                # Backend tests
+├── compose.yml              # PostgreSQL and backend services
+├── .env.example             # Configuration template
+└── TO-DO-LIST.md            # Product roadmap
 ```
 
 ## Contributing
@@ -206,7 +175,7 @@ chat-app/
 1. Create a focused branch.
 2. Keep changes scoped and preserve existing behavior.
 3. Add or update automated tests and documentation.
-4. Run backend tests, `flutter analyze`, Flutter tests, and relevant builds.
+4. Run backend tests and the relevant CMake build/tests.
 5. Do not commit credentials, private keys, user data, or generated build output.
 
 ## License

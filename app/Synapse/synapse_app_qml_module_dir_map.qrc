@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="/qt/qml/Synapse">/projects/Synapse/app/Synapse</file>
+
+  </qresource>
+</RCC>

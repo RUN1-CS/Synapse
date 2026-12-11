@@ -34,8 +34,6 @@ jobs:
         include:
           - name: backend
             context: ./backend
-          - name: flutter-web
-            context: ./flutter_app
 
     steps:
       - name: Check out source

@@ -1,11 +1,16 @@
 {
-  "name": "Frontend",
-  "paths": ["flutter_app/lib/**/*.dart", "flutter_app/test/**/*.dart"],
+  "name": "Qt/QML Client",
+  "paths": [
+    "app/src/**/*.cpp",
+    "app/src/**/*.h",
+    "app/qml/**/*.qml",
+    "app/tests/**/*.cpp"
+  ],
   "checks": [
-    "Does the UI handle loading, empty, success, and error states without losing user input?",
-    "Are API calls made through the shared API client, with backend errors handled appropriately?",
-    "Are authentication state, permissions, and navigation consistent with the backend behavior?",
-    "Are user-provided text, Markdown, files, and generated content rendered safely?",
-    "Do interactive controls remain accessible by keyboard and expose suitable labels and status feedback?"
+    "Does the QML UI handle loading, empty, success, and error states without losing user input?",
+    "Do C++ controllers use the shared API and realtime services and surface backend errors appropriately?",
+    "Are authentication state, permissions, and navigation consistent with backend behavior?",
+    "Are user-provided text, avatars, and profile content rendered safely?",
+    "Do interactive controls expose suitable labels, keyboard behavior, and status feedback?"
   ]
 }

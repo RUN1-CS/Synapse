@@ -1,0 +1,20 @@
+module Synapse
+linktarget synapse_appplugin
+optional plugin synapse_appplugin
+classname SynapsePlugin
+typeinfo synapse_app.qmltypes
+prefer :/qt/qml/Synapse/
+Main 1.0 qml/Main.qml
+Avatar 1.0 qml/Avatar.qml
+Toast 1.0 qml/Toast.qml
+LoginPage 1.0 qml/LoginPage.qml
+ConversationsPage 1.0 qml/ConversationsPage.qml
+NewChatDialog 1.0 qml/NewChatDialog.qml
+ChatPage 1.0 qml/ChatPage.qml
+NotificationsPage 1.0 qml/NotificationsPage.qml
+ProfilePage 1.0 qml/ProfilePage.qml
+SettingsPage 1.0 qml/SettingsPage.qml
+SessionsDialog 1.0 qml/SessionsDialog.qml
+DeleteAccountDialog 1.0 qml/DeleteAccountDialog.qml
+depends QtQuick
+

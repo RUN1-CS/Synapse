@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Synapse
+GenericName=Chat
+Comment=Chat client for your Synapse server
+Exec=synapse
+Icon=org.synapse.Synapse
+Terminal=false
+Categories=Network;InstantMessaging;Chat;Qt;
+Keywords=chat;messages;messenger;
+StartupWMClass=synapse

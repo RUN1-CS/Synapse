@@ -10,29 +10,10 @@ npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
 
-# Flutter / Dart
-.dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
-.packages
-.pub-cache/
-.pub/
+# CMake / Qt
 /build/
-
-# Flutter platform-generated files
-flutter_app/linux/flutter/ephemeral/
-flutter_app/macos/Flutter/ephemeral/
-flutter_app/ios/Flutter/ephemeral/
-flutter_app/windows/flutter/ephemeral/
-
-# Generated plugin registrants
-flutter_app/linux/flutter/generated_plugin_registrant.cc
-flutter_app/linux/flutter/generated_plugin_registrant.h
-flutter_app/linux/flutter/generated_plugins.cmake
-
-flutter_app/windows/flutter/generated_plugin_registrant.cc
-flutter_app/windows/flutter/generated_plugin_registrant.h
-flutter_app/windows/flutter/generated_plugins.cmake
+/app/build/
+/app/cmake-build-*/
 
 # IDEs & editors
 .idea/
@@ -67,3 +48,20 @@ desktop.ini
 # Test & coverage
 coverage/
 .nyc_output/
+
+# In-source CMake build artifacts
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+CTestTestfile.cmake
+compile_commands.json
+
+# Qt generated build artifacts
+.qt/
+.rcc/
+.lupdate/
+meta_types/
+qmltypes/
+*_appplugin_*.cpp
+Synapse/synapse_app_qml_module_dir_map.qrc
