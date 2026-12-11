@@ -15,32 +15,36 @@
 
 namespace synapse {
 
-/// The whole application: networking, state objects, QML engine. main() and the UI tests build one.
+/// The whole application: networking, state objects, QML engine. main() and the
+/// UI tests build one.
 class App : public QObject {
-    Q_OBJECT
+  Q_OBJECT
 public:
-    /// `credentials` is owned by the App. Pass nullptr for the system keyring.
-    App(const QUrl& server, ICredentialStore* credentials = nullptr, QObject* parent = nullptr);
-    ~App() override;
+  /// `credentials` is owned by the App. Pass nullptr for the system keyring.
+  App(const QUrl &server, ICredentialStore *credentials = nullptr,
+      QObject *parent = nullptr);
+  ~App() override;
 
-    /// Registers the QML types and loads Main.qml; then restores the stored session.
-    bool load();
+  /// Registers the QML types and loads Main.qml; then restores the stored
+  /// session.
+  bool load();
 
 private:
-    // Declared first: members are constructed in declaration order, and `auth` needs the
-    // credential store; the avatar network must outlive the engine that holds its provider.
-    ICredentialStore* m_credentials;
-    QNetworkAccessManager m_avatarNetwork;
+  // Declared first: members are constructed in declaration order, and `auth`
+  // needs the credential store; the avatar network must outlive the engine that
+  // holds its provider.
+  ICredentialStore *m_credentials;
+  QNetworkAccessManager m_avatarNetwork;
 
 public:
-    HttpClient http;
-    AuthApi authApi;
-    HttpChatApi chatApi;
-    RealtimeService realtime;
-    AuthController auth;
-    ChatStore chat;
-    ThemeStore theme;
-    QQmlApplicationEngine engine;
+  HttpClient http;
+  AuthApi authApi;
+  HttpChatApi chatApi;
+  RealtimeService realtime;
+  AuthController auth;
+  ChatStore chat;
+  ThemeStore theme;
+  QQmlApplicationEngine engine;
 };
 
-}  // namespace synapse
+} // namespace synapse
