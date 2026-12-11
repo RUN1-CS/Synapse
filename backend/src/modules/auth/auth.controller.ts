@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 RUN1-CS
+
 import * as service from "./auth.service";
 import { saveAsWebp } from "./avatar.upload";
 import fs from "fs/promises";

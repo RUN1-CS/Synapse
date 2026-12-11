@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 RUN1-CS
+
 import http from "http";
 import { port } from "./config/env";
 import migrate from "./db/migrate";

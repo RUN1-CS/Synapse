@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 RUN1-CS
+
 import db from "../../config/db";
 import { HttpError } from "../../utils/httpError";
 import * as conversations from "../conversations/conversations.service";
