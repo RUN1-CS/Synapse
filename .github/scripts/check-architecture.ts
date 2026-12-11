@@ -51,7 +51,7 @@ async function listFiles(directory) {
   for (const entry of entries) {
     if (
       entry.isDirectory() &&
-      ["dist", "node_modules", ".git"].includes(entry.name)
+      ["build", "dist", "node_modules", ".git"].includes(entry.name)
     ) {
       continue;
     }
@@ -66,7 +66,7 @@ async function listFiles(directory) {
 
 const projects = [
   { name: "backend", directory: resolve(repositoryRoot, "backend") },
-  { name: "flutter", directory: resolve(repositoryRoot, "flutter_app") },
+  { name: "native client", directory: resolve(repositoryRoot, "app") },
 ];
 
 for (const project of projects) {

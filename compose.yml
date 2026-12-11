@@ -25,12 +25,5 @@ services:
     ports:
       - "3000:3000"
 
-  web:
-    build: ./flutter_app
-    depends_on:
-      - backend
-    ports:
-      - "8080:80"
-
 volumes:
   pgdata:

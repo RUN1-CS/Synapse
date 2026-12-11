@@ -11,7 +11,7 @@ defaults:
 
 jobs:
   checks:
-    name: Backend and Flutter checks
+    name: Backend and dependency checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -31,11 +31,3 @@ jobs:
         run: npm run build
       - name: Check dependency manifests
         run: node --experimental-strip-types .github/scripts/check-dependencies.ts
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Flutter analyze
-        working-directory: flutter_app
-        run: flutter analyze

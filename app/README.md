@@ -102,4 +102,4 @@ registered them, never run after their owner is gone, and exactly one of them ru
   with `lupdate`/Qt Linguist and list it in `CMakeLists.txt`.
 * Accessibility: names/roles on custom controls, keyboard shortcuts (Esc/Alt+Left back, F5 refresh,
   Ctrl+N new chat, Enter sends); not audited with Orca.
-* No licence file and no AppStream metainfo yet; the app id `org.synapse.Synapse` is a placeholder.
+* No AppStream metainfo yet; the app id `org.synapse.Synapse` is a placeholder.

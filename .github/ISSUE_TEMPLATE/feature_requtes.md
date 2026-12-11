@@ -20,7 +20,7 @@ Describe any alternatives or workarounds you have considered.
 
 ## Scope and impact
 
-Who would benefit from this change? Does it affect the backend, Flutter app, database, deployment, documentation, or another part of the project?
+Who would benefit from this change? Does it affect the C++/QML client, backend, database, deployment, documentation, or another part of the project?
 
 ## Additional context
 

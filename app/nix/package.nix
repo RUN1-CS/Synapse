@@ -42,6 +42,6 @@ stdenv.mkDerivation {
     description = "Qt Quick chat client for the Synapse backend";
     mainProgram = "synapse";
     platforms = lib.platforms.linux;
-    license = lib.licenses.unfree; # TODO: set the project's real license before upstreaming
+    license = lib.licenses.mit;
   };
 }
