@@ -48,3 +48,20 @@ desktop.ini
 # Test & coverage
 coverage/
 .nyc_output/
+
+# In-source CMake build artifacts
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+CTestTestfile.cmake
+compile_commands.json
+
+# Qt generated build artifacts
+.qt/
+.rcc/
+.lupdate/
+meta_types/
+qmltypes/
+*_appplugin_*.cpp
+Synapse/synapse_app_qml_module_dir_map.qrc
