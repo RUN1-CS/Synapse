@@ -1,105 +1,299 @@
-# Synapse (Qt Quick client)
+# Synapse — Qt Quick Client
 
-Native Linux client for the Synapse backend, written in C++17 and QML (Qt Quick Controls 2,
-Material style). It replaces the Flutter client: same REST API, same Socket.IO events, no
-backend changes.
+A native Linux desktop client for the Synapse backend, written in **C++17** and **QML** using Qt Quick Controls 2 with the Material style.
 
-## Build and run
+This client replaces the original Flutter application while maintaining compatibility with the existing backend:
 
-Needs Qt >= 6.4 (Core, Gui, Network, WebSockets, Qml, Quick, QuickControls2, LinguistTools),
-QtKeychain (Qt6), CMake >= 3.21.
+- Uses the same REST API.
+- Supports the same Socket.IO events.
+- Requires no backend modifications.
 
-```sh
-# Debian / Ubuntu 24.04
-sudo apt install cmake g++ qt6-base-dev qt6-declarative-dev qt6-websockets-dev qt6-tools-dev \
-     qt6-l10n-tools qtkeychain-qt6-dev
-# runtime QML modules
-sudo apt install qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
-     qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtquick-dialogs \
-     qml6-module-qtqml-workerscript libqt6keychain1 qt6-wayland
+## Build and Run
 
-cmake --preset release && cmake --build --preset release
+### Requirements
+
+- CMake ≥ 3.21
+- C++17-compatible compiler
+- Qt ≥ 6.4:
+  - Core
+  - Gui
+  - Network
+  - WebSockets
+  - Qml
+  - Quick
+  - QuickControls2
+  - LinguistTools
+- QtKeychain (Qt 6)
+
+### Debian / Ubuntu 24.04
+
+Install the build dependencies:
+
+```bash
+sudo apt install \
+    cmake \
+    g++ \
+    qt6-base-dev \
+    qt6-declarative-dev \
+    qt6-websockets-dev \
+    qt6-tools-dev \
+    qt6-l10n-tools \
+    qtkeychain-qt6-dev
+```
+
+Install the runtime QML modules and supporting packages:
+
+```bash
+sudo apt install \
+    qml6-module-qtquick \
+    qml6-module-qtquick-controls \
+    qml6-module-qtquick-layouts \
+    qml6-module-qtquick-window \
+    qml6-module-qtquick-templates \
+    qml6-module-qtquick-dialogs \
+    qml6-module-qtqml-workerscript \
+    libqt6keychain1 \
+    qt6-wayland
+```
+
+### Build
+
+Configure and build the Release preset:
+
+```bash
+cmake --preset release
+cmake --build --preset release
+```
+
+Run the application:
+
+```bash
 ./build/release/synapse --api-url http://localhost:3000
 ```
 
-The server address can also be set with `$SYNAPSE_API_URL` or on the login screen; the last one used
-is remembered. Nix: `nix-build nix/default.nix` (see `nix/package.nix`, not built in CI yet).
-`cmake --install build/release --prefix /usr` installs the binary, desktop entry and icon.
+The backend URL can be configured through any of the following:
 
-Without QtKeychain (`-DSYNAPSE_USE_KEYCHAIN=OFF`) or without a running secret service, the session is
-kept in memory only and the app says so; it never falls back to a plaintext file.
+1. The `--api-url` command-line argument.
+2. The `SYNAPSE_API_URL` environment variable.
+3. The login screen.
+
+The application remembers the last configured server address.
+
+### Nix
+
+A Nix package definition is provided:
+
+```bash
+nix-build nix/default.nix
+```
+
+See [`nix/package.nix`](nix/package.nix). The Nix build is not currently covered by CI.
+
+### Installation
+
+To install the application under `/usr`:
+
+```bash
+cmake --install build/release --prefix /usr
+```
+
+This installs the executable, desktop entry, and application icon.
+
+### Credential Storage
+
+QtKeychain is used to store session credentials in the system keyring.
+
+If QtKeychain is unavailable (`-DSYNAPSE_USE_KEYCHAIN=OFF`) or no compatible secret service is running, credentials are retained **in memory only**.
+
+The application explicitly indicates when persistent credential storage is unavailable. It never falls back to storing credentials in plaintext files.
+
+---
 
 ## Tests
 
-```sh
-ctest --preset debug                      # chat_logic runs anywhere (fake API + fake socket)
-SYNAPSE_TEST_BACKEND=http://localhost:3000 ctest --preset debug   # + live-backend tests
+Run the tests that do not require a live backend:
+
+```bash
+ctest --preset debug
 ```
 
-`backend_contract` and `app_smoke` talk to a real Synapse backend (REST, Socket.IO, token refresh,
-rate limits) and drive the real QML UI headlessly (`QT_QPA_PLATFORM=offscreen`). Start the backend
-with relaxed limits or the tests will trip them:
+`chat_logic` runs independently using a fake API and fake socket.
 
-```
-AUTH_RATE_LIMIT_MAX_REQUESTS=100000 HTTP_RATE_LIMIT_MAX_REQUESTS=100000 MESSAGE_RATE_LIMIT_MAX_MESSAGES=100000
-```
+To include tests against a running Synapse backend:
 
-`SYNAPSE_SHOTS=/some/dir` makes `app_smoke` save screenshots. Use a GL render (e.g. `xvfb-run` with
-`QT_QPA_PLATFORM=xcb`, `LIBGL_ALWAYS_SOFTWARE=1`) for faithful ones: Qt's software backend does not
-draw Material's shader-based button/toolbar backgrounds.
-
-## Layout
-
-```
-src/core    HttpClient (token refresh), SocketIoClient (Engine.IO v4 on QWebSocket), credential store
-src/data    DTOs, typed API (AuthApi, IChatApi), RealtimeService (reconnect, rooms, event budget)
-src/state   AuthController, ChatStore, ChatSession, list/message models, ThemeStore  -> exposed to QML
-src/app     App (object graph), AvatarProvider (round avatars, disk cache)
-qml/        pages and dialogs; no logic beyond presentation
+```bash
+SYNAPSE_TEST_BACKEND=http://localhost:3000 ctest --preset debug
 ```
 
-Async code uses `Task<T>` (`src/core/Async.h`): a `QFuture` with `then(context, ok).onFailed(context, fail)`.
-It replaces `QFuture::then(context, ...)`, which in Qt 6.4 asserts when the context dies before the
-future finishes (e.g. a chat closed with a request in flight). Handlers never run inside the call that
-registered them, never run after their owner is gone, and exactly one of them runs.
-`ApiError` carries the failure (network / timeout / 401 / 429 / 4xx / 5xx / canceled).
+The `backend_contract` and `app_smoke` tests exercise the real application and backend, including:
 
-## Behaviour that differs from the Flutter client (deliberately)
+- REST API interactions.
+- Socket.IO communication.
+- Token refresh.
+- Rate-limit handling.
+- Headless QML UI execution.
 
-| Area | Flutter | Here | Why |
-|---|---|---|---|
-| Identical POST/PATCH/DELETE within 10 s | broke: 409 "Duplicate request" on the post-refresh retry, on re-opening a chat, on retrying a login | each mutation carries a throw-away `rid` query parameter (`HttpClient::kBypassDuplicateGuard`) | the backend guard runs before auth and keys on method+URL+body |
-| `/auth/refresh` returns 429/5xx/offline | logged the user out | session kept, request fails, retried later; only 400/401/403 end it | the auth limiter is 10 req / 15 min per IP, shared by login, register and refresh |
-| Socket reconnect | reused the first access token, so reconnects after 15 min failed for good | fresh (or refreshed) token on every connect; "unauthorized" triggers a refresh | tokens live 15 min |
-| Opening a chat | join and history fetch in parallel | join (acked), then history | a message created in between was lost |
-| Open chat | one `message:delivered` per history message (~32 events) | one coalesced `message:read` | server allows 40 events / 10 s per socket; sends were being rejected |
-| Event rate | none | client budget 24/36 of 40 per 10 s, sends have priority | same |
-| Catch-up after reconnect | one `after` call, cursor could be a placeholder id | pages of 50 until empty, cursor = newest *server* id | server caps pages at 50 |
-| Read receipts | only the exact message id | cumulative (`<= id`), never downgraded, only while the window is active | `message:read` carries the newest read id |
-| Unread markers | in memory | derived from server notifications, so they survive restarts | |
-| Failed sends | stayed "pending" forever | retry with backoff, then "Not sent" with Retry / Delete; 4000-char limit enforced | |
-| Notifications | loaded once | polled every 60 s while active + on window focus | the server never pushes friend requests |
-| Tokens at rest | plaintext prefs | system keyring (QtKeychain) | |
-| Dark-mode switch | -- | follows the dark/light preset unless colours were customised | |
+The UI tests use:
 
-## Backend observations (not changed, worth fixing there)
+```bash
+QT_QPA_PLATFORM=offscreen
+```
 
-* `duplicateRequest` should run after auth, ignore idempotent endpoints, or use an `Idempotency-Key`.
-* A malformed refresh token (not `<uuid>.<secret>`) makes `/auth/refresh` answer 500 instead of 401.
-* Refresh-token reuse detection throws after its `UPDATE ... revoked_at`, inside the transaction, so the
-  family revocation is rolled back and never takes effect.
-* No socket event for friend requests / accepts (clients must poll).
-* `GET /conversations/users` without `search` lists every user.
-* `message:created` is re-emitted for an idempotent resend of the same `clientMessageId`.
+### Backend Test Configuration
 
-## Not done / decisions left open
+Start the backend with relaxed rate limits before running the live integration tests. Otherwise, the test suite may trigger the backend's normal rate limits.
 
-* Linux only. Nothing is Linux-specific in `src/` apart from the install rules; macOS/Windows/Android
-  would need packaging and a touch-friendly pass over the QML.
-* No outbox persistence: an unsent message is lost if the app quits.
-* No desktop notifications or tray icon (the Flutter client had none).
-* Only `en` source strings are extracted (`translations/synapse_en.ts`, 139 strings). Add a language
-  with `lupdate`/Qt Linguist and list it in `CMakeLists.txt`.
-* Accessibility: names/roles on custom controls, keyboard shortcuts (Esc/Alt+Left back, F5 refresh,
-  Ctrl+N new chat, Enter sends); not audited with Orca.
-* No AppStream metainfo yet; the app id `org.synapse.Synapse` is a placeholder.
+For the test environment, configure:
+
+```bash
+AUTH_RATE_LIMIT_MAX_REQUESTS=100000 \
+HTTP_RATE_LIMIT_MAX_REQUESTS=100000 \
+MESSAGE_RATE_LIMIT_MAX_MESSAGES=100000
+```
+
+### Screenshots
+
+Set `SYNAPSE_SHOTS` to save screenshots generated by `app_smoke`:
+
+```bash
+SYNAPSE_SHOTS=/some/dir
+```
+
+For more faithful screenshots, use an X11-backed rendering environment:
+
+```bash
+xvfb-run env \
+    QT_QPA_PLATFORM=xcb \
+    LIBGL_ALWAYS_SOFTWARE=1 \
+    ctest --preset debug
+```
+
+Qt's software rendering backend does not correctly render Material's shader-based button and toolbar backgrounds. An X11-backed GL renderer produces more representative screenshots.
+
+---
+
+## Architecture
+
+The application is organized into several layers:
+
+| Directory    | Responsibility                                                   |
+| ------------ | ---------------------------------------------------------------- |
+| `src/core/`  | HTTP client, token refresh, Socket.IO client, credential storage |
+| `src/data/`  | DTOs, typed API interfaces, realtime services                    |
+| `src/state/` | Authentication, chat state, models, theme management             |
+| `src/app/`   | Application object graph and avatar provider                     |
+| `qml/`       | Pages, dialogs, and presentation components                      |
+
+### Core Components
+
+- **HttpClient** — REST communication and automatic token refresh.
+- **SocketIoClient** — Engine.IO v4 communication over `QWebSocket`.
+- **Credential Store** — system-keyring integration through QtKeychain.
+- **AuthController** — authentication and session management.
+- **ChatStore / ChatSession** — conversation state and message handling.
+- **RealtimeService** — reconnection, room management, and event budgeting.
+- **AvatarProvider** — round avatar rendering and disk caching.
+- **ThemeStore** — application theme management.
+
+The QML layer is intentionally presentation-focused. Application logic and state management remain in C++.
+
+### Asynchronous Operations
+
+Asynchronous operations use `Task<T>`, implemented in [`src/core/Async.h`](src/core/Async.h).
+
+It provides a `QFuture`-based interface:
+
+```cpp
+then(context, ok).onFailed(context, fail)
+```
+
+This abstraction addresses a lifecycle issue with Qt 6.4's context-bound `QFuture::then()` handlers: an assertion can occur when the associated context is destroyed before the future completes, such as when closing a chat with a request still in flight.
+
+`Task<T>` provides the following guarantees:
+
+- Handlers are not executed synchronously during registration.
+- Handlers are not executed after their owning context has been destroyed.
+- Exactly one success or failure handler is executed.
+
+`ApiError` provides structured error information, including network failures, timeouts, authentication errors, rate limits, HTTP errors, and cancellation.
+
+---
+
+## Behavioural Differences from the Flutter Client
+
+The Qt client deliberately changes several behaviours to improve reliability, consistency, and resource management.
+
+| Area                  | Previous Flutter behaviour                                                                                                   | Qt client behaviour                                                                                                            | Reason                                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Duplicate mutations   | Identical POST/PATCH/DELETE requests could receive `409 Duplicate request` during retries, chat reopening, or login retries. | Mutations carry a throwaway `rid` query parameter through `HttpClient::kBypassDuplicateGuard`.                                 | The backend duplicate-request guard executes before authentication and identifies requests by method, URL, and body. |
+| Refresh failures      | A `429`, `5xx`, or offline refresh response logged the user out.                                                             | The session is preserved; the request fails and can be retried later. Only `400`, `401`, and `403` terminate the session.      | The authentication limiter allows 10 requests per 15 minutes per IP, shared across login, registration, and refresh. |
+| Socket reconnection   | Reused the original access token, causing reconnects to fail after token expiration.                                         | Obtains a fresh or refreshed token for every connection. An `unauthorized` response triggers token refresh.                    | Access tokens expire after 15 minutes.                                                                               |
+| Chat initialization   | Joined the room and fetched history concurrently.                                                                            | Waits for the room-join acknowledgement before fetching history.                                                               | Prevents messages created between the two operations from being missed.                                              |
+| Read-event handling   | Sent one `message:delivered` event per history message (approximately 32 events).                                            | Sends one coalesced `message:read` event.                                                                                      | The server allows 40 socket events per 10 seconds.                                                                   |
+| Event rate management | No client-side event budget.                                                                                                 | Enforces a budget of 24/36 out of 40 events per 10 seconds, prioritizing outgoing messages.                                    | Reduces the likelihood of server-side rate-limit rejections.                                                         |
+| Reconnection catch-up | Made a single `after` request, potentially using a placeholder message ID as the cursor.                                     | Fetches pages of 50 messages until no more results remain, using the newest server-issued ID as the cursor.                    | The server limits pages to 50 messages.                                                                              |
+| Read receipts         | Tracked only the exact message ID.                                                                                           | Uses cumulative read receipts (`<= id`), never downgrades the read position, and only updates while the chat window is active. | `message:read` carries the newest read message ID.                                                                   |
+| Unread markers        | Stored in memory.                                                                                                            | Derived from server notifications.                                                                                             | Unread state survives application restarts.                                                                          |
+| Failed messages       | Could remain pending indefinitely.                                                                                           | Retries with backoff, then displays `Not sent` with Retry and Delete actions. Enforces the 4,000-character limit.              | Provides a recoverable failure state.                                                                                |
+| Notifications         | Loaded once.                                                                                                                 | Polled every 60 seconds while active and whenever the window regains focus.                                                    | The backend does not push friend-request notifications.                                                              |
+| Credential storage    | Stored in plaintext preferences.                                                                                             | Stored in the system keyring through QtKeychain.                                                                               | Improves credential protection at rest.                                                                              |
+| Dark mode             | —                                                                                                                            | Follows the system dark/light preset unless application colours have been customized.                                          | Provides consistent theme behaviour.                                                                                 |
+
+---
+
+## Backend Observations
+
+The following issues were identified during client development. They have not been modified as part of this client rewrite, but are worth addressing in the backend.
+
+| Area                          | Observation                                                                                                 | Suggested improvement                                                                                   |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Duplicate-request middleware  | `duplicateRequest` executes before authentication and can reject legitimate retries.                        | Run it after authentication, exclude idempotent endpoints, or implement an `Idempotency-Key` mechanism. |
+| Refresh-token validation      | Malformed refresh tokens (not in `<uuid>.<secret>` format) produce HTTP 500 responses.                      | Validate the token format and return HTTP 401 for invalid credentials.                                  |
+| Refresh-token reuse detection | An exception occurs after updating `revoked_at` inside a transaction, causing the transaction to roll back. | Ensure family revocation is committed before reporting the reuse error.                                 |
+| Friend-request events         | No socket event is emitted for friend requests or acceptances.                                              | Add corresponding realtime events to avoid client-side polling.                                         |
+| User discovery                | `GET /conversations/users` without a `search` parameter returns every user.                                 | Require or enforce a search parameter and consider pagination.                                          |
+| Idempotent message resend     | `message:created` is emitted again when resending a message with an existing `clientMessageId`.             | Avoid emitting duplicate creation events for an already-processed message.                              |
+
+---
+
+## Limitations and Open Decisions
+
+The following features are not currently implemented or remain open for future development.
+
+### Platform Support
+
+- Linux is currently the only supported platform.
+- The C++ source has no intentional Linux-specific dependencies beyond installation rules.
+- macOS, Windows, and Android would require platform-specific packaging and, where applicable, a touch-friendly QML interface.
+
+### Messaging
+
+- No persistent outbox: unsent messages are lost when the application exits.
+- No desktop notifications or system tray integration. The original Flutter client did not provide these features either.
+
+### Localization
+
+- English is currently the only extracted source language.
+- Translation sources are stored in `translations/synapse_en.ts` (139 strings).
+- Additional languages can be added using `lupdate` and Qt Linguist, with the corresponding entries registered in `CMakeLists.txt`.
+
+### Accessibility
+
+- Custom controls have accessible names and roles.
+- Keyboard shortcuts include:
+  - `Esc` / `Alt+Left` — Back.
+  - `F5` — Refresh.
+  - `Ctrl+N` — New chat.
+  - `Enter` — Send message.
+- Accessibility has not yet been audited with Orca.
+
+### Packaging and Metadata
+
+- No AppStream metainfo file is provided yet.
+- `org.synapse.Synapse` is currently a placeholder application ID.
+
+---
+
+## License
+
+See the repository's [LICENSE](LICENSE) file.
