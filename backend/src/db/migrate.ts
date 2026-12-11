@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 RUN1-CS
+
 // Tiny migration runner: applies *.sql files in order, once each.
 import fs from "fs";
 import path from "path";

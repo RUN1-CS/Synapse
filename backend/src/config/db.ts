@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 RUN1-CS
+
 import { Pool, QueryResult, QueryResultRow } from "pg";
 import { databaseUrl } from "./env";
 

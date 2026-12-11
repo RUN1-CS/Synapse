@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 RUN1-CS
+
 // Integration tests against a live Synapse backend.
 //   SYNAPSE_TEST_BACKEND=http://localhost:3000 ctest -R backend_contract
 // Skipped when the variable is not set.

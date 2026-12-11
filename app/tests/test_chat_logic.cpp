@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 RUN1-CS
+
 // Unit tests for the chat state machine with a fake API and a fake realtime
 // connection.
 #include <QSignalSpy>

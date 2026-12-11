@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 RUN1-CS
+
 // Starts the complete app (real QML, real network stack) against a live
 // backend, drives it through the C++ API the QML binds to, and checks what a
 // user would see. Saves screenshots to $SYNAPSE_SHOTS.

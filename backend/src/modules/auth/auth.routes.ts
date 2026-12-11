@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 RUN1-CS
+
 import { Router } from "express";
 import * as controller from "./auth.controller";
 import requireAuth from "./auth.middleware";
